@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>每日A股复盘 · A-Share Review</title>
+<style>
+  :root{
+    --bg:#0f1420; --card:#1b2230; --line:#2b3547; --text:#e6ecf3; --muted:#93a1b5;
+    --red:#ef4444; --green:#22c55e; --blue:#3b82f6; --accent:#6366f1;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,"Microsoft YaHei",sans-serif;padding:18px;max-width:1180px;margin:0 auto}
+  header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+  header h1{font-size:22px}
+  header .date{color:var(--muted);font-size:14px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .card h2{font-size:16px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+  label{display:block;font-size:13px;color:var(--muted);margin:8px 0 4px}
+  input,select,textarea{width:100%;background:#121826;border:1px solid var(--line);border-radius:8px;color:var(--text);padding:9px 11px;font-size:14px}
+  textarea{min-height:90px;resize:vertical}
+  .row{display:flex;gap:10px}
+  .row>div{flex:1}
+  button{background:var(--accent);color:#fff;border:0;border-radius:9px;padding:9px 15px;font-size:14px;cursor:pointer}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--muted)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+  th{color:var(--muted);font-weight:500;font-size:12px}
+  .up{color:var(--red)} .down{color:var(--green)}
+  .actions{display:flex;gap:6px}
+  .actions button{padding:5px 10px;font-size:12px;border-radius:7px}
+  .note-list .note{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+  .note .meta{font-size:12px;color:var(--muted);margin-bottom:6px;display:flex;justify-content:space-between}
+  .empty{color:var(--muted);font-size:13px;padding:14px;text-align:center}
+  .stat{display:flex;gap:14px;flex-wrap:wrap}
+  .stat div{background:#121826;border:1px solid var(--line);border-radius:10px;padding:10px 14px;flex:1;min-width:120px}
+  .stat b{display:block;font-size:18px;margin-top:4px}
+  .tip{font-size:12px;color:var(--muted);margin-top:8px}
+  .tag{display:inline-block;background:#243044;border-radius:6px;padding:2px 9px;font-size:12px;margin:2px}
+  footer{margin-top:18px;color:var(--muted);font-size:12px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>📈 每日A股复盘</h1>
+    <div class="date" id="today"></div>
+  </div>
+  <div class="actions">
+    <button class="ghost" id="exportBtn">导出备份(JSON)</button>
+    <button class="ghost" id="importBtn">导入备份</button>
+    <input type="file" id="importFile" accept="application/json" hidden>
+    <button class="ghost" id="clearBtn">清空数据</button>
+  </div>
+</header>
+
+<div class="stat" style="margin-bottom:14px">
+  <div>记录天数<b id="statDays">0</b></div>
+  <div>自选股<b id="statStocks">0</b></div>
+  <div>复盘笔记<b id="statNotes">0</b></div>
+  <div>市场情绪<b id="statSentiment">—</b></div>
+</div>
+
+<div class="grid">
+  <!-- 大盘记录 -->
+  <section class="card">
+    <h2>大盘与情绪</h2>
+    <div class="row">
+      <div><label>上证指数 收盘</label><input id="idxSh" type="number" step="0.01" placeholder="如 3250.00"></div>
+      <div><label>涨跌点数</label><input id="idxChange" type="number" step="0.01" placeholder="如 +12.34"></div>
+    </div>
+    <div class="row">
+      <div><label>深证成指</label><input id="idxSz" type="number" step="0.01" placeholder="收盘"></div>
+      <div><label>创业板指</label><input id="idxCy" type="number" step="0.01" placeholder="收盘"></div>
+    </div>
+    <label>两市成交额（亿）</label><input id="turnover" type="number" step="0.01" placeholder="如 8500">
+    <label>市场情绪</label>
+    <select id="sentiment">
+      <option value="—">— 选择 —</option>
+      <option value="🔥 亢奋">🔥 亢奋</option>
+      <option value="🙂 偏多">🙂 偏多</option>
+      <option value="😐 震荡">😐 震荡</option>
+      <option value="😟 偏空">😟 偏空</option>
+      <option value="😱 恐慌">😱 恐慌</option>
+    </select>
+    <label>今日大盘简评</label><textarea id="marketNote" placeholder="指数表现、量能、资金面、北向/两融等…"></textarea>
+    <div style="margin-top:10px"><button id="saveMarket">保存今日大盘</button></div>
+  </section>
+
+  <!-- 自选股 -->
+  <section class="card">
+    <h2>自选股 / 持仓</h2>
+    <div class="row">
+      <div><label>代码</label><input id="stCode" placeholder="如 600519"></div>
+      <div><label>名称</label><input id="stName" placeholder="如 贵州茅台"></div>
+    </div>
+    <div class="row">
+      <div><label>现价</label><input id="stPrice" type="number" step="0.01"></div>
+      <div><label>涨跌幅 %</label><input id="stPct" type="number" step="0.01"></div>
+    </div>
+    <label>备注 / 操作（买入、卖出、持有、止损等）</label><input id="stMemo" placeholder="如 加仓 / 观望 / 跌破止损位">
+    <div style="margin:10px 0"><button id="addStock">添加到今日清单</button></div>
+    <div id="stockBox"><div class="empty">暂无自选股记录</div></div>
+  </section>
+
+  <!-- 板块 -->
+  <section class="card">
+    <h2>热点板块 / 题材</h2>
+    <div class="row">
+      <div><label>板块名称</label><input id="secName" placeholder="如 算力、券商、AI 应用"></div>
+      <div><label>强度</label>
+        <select id="secPower"><option>强</option><option>中</option><option>弱</option></select>
+      </div>
+    </div>
+    <label>领涨/逻辑简述</label><input id="secMemo" placeholder="催化消息、龙头股、资金流向…">
+    <div style="margin:10px 0"><button id="addSec">添加板块</button></div>
+    <div id="secBox"><div class="empty">暂无板块记录</div></div>
+  </section>
+
+  <!-- 复盘笔记 -->
+  <section class="card note-list">
+    <h2>复盘笔记 / 明日计划</h2>
+    <label>标题</label><input id="noteTitle" placeholder="如 12月17日 复盘与预案">
+    <label>正文（操作反思、情绪控制、明日关注、风险提示）</label><textarea id="noteBody" placeholder="今天做对了什么、做错了什么；明天关注哪些方向、什么条件下进场/离场…"></textarea>
+    <div style="margin:10px 0"><button id="addNote">保存笔记</button></div>
+    <div id="noteBox"><div class="empty">暂无复盘笔记</div></div>
+  </section>
+</div>
+
+<footer>数据仅保存在当前浏览器本地（localStorage），不会上传服务器；清除浏览器数据前请先导出备份。本工具不构成任何投资建议。</footer>
+
+<script>
+const KEY='a-share-review-v1';
+let data=load();
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{days:{},stocks:[],sectors:[],notes:[]}}catch(e){return{days:{},stocks:[],sectors:[],notes:[]}}}
+function save(){localStorage.setItem(KEY,JSON.stringify(data));render();}
+function todayStr(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+document.getElementById('today').textContent='今天是 '+todayStr();
+
+function render(){
+  const days=Object.keys(data.days);
+  document.getElementById('statDays').textContent=days.length;
+  document.getElementById('statStocks').textContent=data.stocks.length;
+  document.getElementById('statNotes').textContent=data.notes.length;
+  const latest=days.sort().pop();
+  document.getElementById('statSentiment').textContent=latest?data.days[latest].sentiment:'—';
+  renderStocks();renderSecs();renderNotes();
+}
+function renderStocks(){
+  const box=document.getElementById('stockBox');
+  if(!data.stocks.length){box.innerHTML='<div class="empty">暂无自选股记录</div>';return;}
+  box.innerHTML='<table><thead><tr><th>代码</th><th>名称</th><th>现价</th><th>涨跌%</th><th>备注</th><th></th></tr></thead><tbody>'+
+    data.stocks.map((s,i)=>{const cls=s.pct>0?'up':s.pct<0?'down':'';return `<tr><td>${s.code}</td><td>${s.name}</td><td>${s.price||''}</td><td class="${cls}">${s.pct||''}</td><td>${s.memo||''}</td><td class="actions"><button data-i="${i}">删</button></td></tr>`}).join('')+'</tbody></table>';
+  box.querySelectorAll('button').forEach(b=>b.onclick=()=>{data.stocks.splice(+b.dataset.i,1);save();});
+}
+function renderSecs(){
+  const box=document.getElementById('secBox');
+  if(!data.sectors.length){box.innerHTML='<div class="empty">暂无板块记录</div>';return;}
+  box.innerHTML='<table><thead><tr><th>板块</th><th>强度</th><th>逻辑</th><th></th></tr></thead><tbody>'+
+    data.sectors.map((s,i)=>`<tr><td>${s.name}</td><td>${s.power}</td><td>${s.memo||''}</td><td class="actions"><button data-i="${i}">删</button></td></tr>`).join('')+'</tbody></table>';
+  box.querySelectorAll('button').forEach(b=>b.onclick=()=>{data.sectors.splice(+b.dataset.i,1);save();});
+}
+function renderNotes(){
+  const box=document.getElementById('noteBox');
+  if(!data.notes.length){box.innerHTML='<div class="empty">暂无复盘笔记</div>';return;}
+  box.innerHTML=data.notes.map((n,i)=>`<div class="note"><div class="meta"><span>${n.date} ${n.title||''}</span><button class="ghost" data-i="${i}">删除</button></div><div>${(n.body||'').replace(/\n/g,'<br>')}</div></div>`).join('');
+  box.querySelectorAll('button').forEach(b=>b.onclick=()=>{data.notes.splice(+b.dataset.i,1);save();});
+}
+
+document.getElementById('saveMarket').onclick=()=>{
+  const t=todayStr();
+  data.days[t]={
+    sh:+document.getElementById('idxSh').value||'',
+    change:+document.getElementById('idxChange').value||'',
+    sz:+document.getElementById('idxSz').value||'',
+    cy:+document.getElementById('idxCy').value||'',
+    turnover:+document.getElementById('turnover').value||'',
+    sentiment:document.getElementById('sentiment').value,
+    note:document.getElementById('marketNote').value
+  };
+  save();alert('已保存 '+t+' 的大盘记录');
+};
+document.getElementById('addStock').onclick=()=>{
+  const code=document.getElementById('stCode').value.trim();if(!code){alert('请填股票代码');return;}
+  data.stocks.push({code,name:document.getElementById('stName').value.trim(),price:+document.getElementById('stPrice').value||'',pct:+document.getElementById('stPct').value||'',memo:document.getElementById('stMemo').value.trim()});
+  ['stCode','stName','stPrice','stPct','stMemo'].forEach(id=>document.getElementById(id).value='');
+  save();
+};
+document.getElementById('addSec').onclick=()=>{
+  const name=document.getElementById('secName').value.trim();if(!name){alert('请填板块名称');return;}
+  data.sectors.push({name,power:document.getElementById('secPower').value,memo:document.getElementById('secMemo').value.trim()});
+  ['secName','secMemo'].forEach(id=>document.getElementById(id).value='');
+  save();
+};
+document.getElementById('addNote').onclick=()=>{
+  const body=document.getElementById('noteBody').value.trim();if(!body){alert('请写笔记正文');return;}
+  data.notes.unshift({date:todayStr(),title:document.getElementById('noteTitle').value.trim(),body});
+  ['noteTitle','noteBody'].forEach(id=>document.getElementById(id).value='');
+  save();
+};
+document.getElementById('exportBtn').onclick=()=>{
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='a-share-review-backup-'+todayStr()+'.json';a.click();
+};
+document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();
+document.getElementById('importFile').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>{try{data=JSON.parse(r.result);save();alert('导入成功');}catch(err){alert('文件格式不正确');}};r.readAsText(f);
+};
+document.getElementById('clearBtn').onclick=()=>{if(confirm('确定清空全部复盘数据？建议先导出备份。')){data={days:{},stocks:[],sectors:[],notes:[]};save();}};
+render();
+</script>
+</body>
+</html>
